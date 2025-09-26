@@ -28,6 +28,7 @@
 * POSSIBILITY OF SUCH DAMAGE.
 */
 
+// --- existing imports (keep them) ---
 import Foundation
 import CoreBluetoothMock
 import CryptoKit
@@ -48,8 +49,19 @@ public struct ScanResult {
     public var version: Int?
     /// WiFi-RSSI: Signal strength of Wi-Fi Access Point if the device is connected
     public var wifiRSSI: Int?
-    
-    public init(id: UUID, name: String, rssi: Int, provisioned: Bool, connected: Bool, version: Int? = nil, wifiRSSI: Int? = nil) {
+
+    /// --- NEW: keep the raw advertisementData from CoreBluetooth ---
+    /// Note: optional since some code paths may construct ScanResult without advertisementData
+    public var advertisementData: [String: Any]?
+
+    public init(id: UUID,
+                name: String,
+                rssi: Int,
+                provisioned: Bool,
+                connected: Bool,
+                version: Int? = nil,
+                wifiRSSI: Int? = nil,
+                advertisementData: [String: Any]? = nil) {
         self.id = id
         self.name = name
         self.rssi = rssi
@@ -57,17 +69,18 @@ public struct ScanResult {
         self.connected = connected
         self.version = version
         self.wifiRSSI = wifiRSSI
+        self.advertisementData = advertisementData
     }
 }
 
 extension ScanResult {
     init(peripheral: CBPeripheral, advertisementData: [String: Any], rssi: NSNumber) {
-        
+
         let serviceByteArray: [UInt8]? = advertisementData[CBAdvertisementDataServiceDataKey]
             .flatMap { $0 as? [CBUUID : Data] }
             .flatMap { $0[CBUUID(string: "14387800-130c-49e7-b877-2881c89cb258")] }
             .map { [UInt8]($0) }
-        
+
         self.id = peripheral.identifier
         self.name = peripheral.name ?? advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? ""
         self.rssi = rssi.intValue
@@ -75,5 +88,8 @@ extension ScanResult {
         self.connected = serviceByteArray.map { $0[2] & 0x02 == 2 } ?? false
         self.version = serviceByteArray.flatMap { Int($0[0]) }
         self.wifiRSSI = serviceByteArray.flatMap { Int(Int8(bitPattern: $0[3])) }
+
+        // --- store the advertisement dictionary so callers can inspect it later ---
+        self.advertisementData = advertisementData
     }
 }
